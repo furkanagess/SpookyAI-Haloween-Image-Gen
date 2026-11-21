@@ -144,7 +144,14 @@ class ImageStorageService {
       final kept = <SavedImage>[];
       var changed = false;
       for (final json in imagesJson) {
-        final img = SavedImage.fromJson(jsonDecode(json));
+        // One unreadable record is dropped; it must not empty the gallery.
+        final SavedImage img;
+        try {
+          img = SavedImage.fromJson(jsonDecode(json));
+        } catch (_) {
+          changed = true;
+          continue;
+        }
         final name = img.filePath.split('/').last;
         final path = '${dir.path}/$name';
         if (!await File(path).exists()) {

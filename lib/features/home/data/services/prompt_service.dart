@@ -462,17 +462,11 @@ class PromptService {
   }
 
   static List<PromptItem> getTextToImagePrompts() {
-    final textToImageCategory = _promptCategories.firstWhere(
-      (category) => category.id == 'text_to_image',
-    );
-    return textToImageCategory.prompts;
+    return getCategoryById('text_to_image')?.prompts ?? const [];
   }
 
   static List<PromptItem> getImageToImagePrompts() {
-    final imageToImageCategory = _promptCategories.firstWhere(
-      (category) => category.id == 'image_to_image',
-    );
-    return imageToImageCategory.prompts;
+    return getCategoryById('image_to_image')?.prompts ?? const [];
   }
 
   /// The ready-made style with this title in any season (the gallery stores

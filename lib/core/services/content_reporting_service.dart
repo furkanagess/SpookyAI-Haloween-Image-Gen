@@ -113,8 +113,12 @@ class ContentReport {
           : null,
       category: ReportCategory.values.firstWhere(
         (e) => e.name == json['category'],
+        orElse: () => ReportCategory.values.last,
       ),
-      reason: ReportReason.values.firstWhere((e) => e.name == json['reason']),
+      reason: ReportReason.values.firstWhere(
+        (e) => e.name == json['reason'],
+        orElse: () => ReportReason.values.last,
+      ),
       additionalDetails: json['additionalDetails'],
       timestamp: DateTime.parse(json['timestamp']),
       imageId: json['imageId'],

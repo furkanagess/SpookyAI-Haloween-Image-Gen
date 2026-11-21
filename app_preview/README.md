@@ -67,6 +67,7 @@ mevsimsel tema sistemi (Halloween, Christmas).
 | fal proxy (Cloudflare Worker) | `tool/fal_proxy/worker.mjs` |
 | Tanıtım web sitesi | `website/` (Firebase Hosting) |
 | Açık işler listesi | `YAPILACAKLAR.md` |
+| Crash riski denetimi / korumalar | `docs/CRASH_AUDIT.md` |
 | Büyüme / pazarlama planı | `docs/BUYUME_YOL_HARITASI.md`, `docs/marketing/` |
 
 `pages/` ve `widgets/` = `lib/features/home/presentation/...`;

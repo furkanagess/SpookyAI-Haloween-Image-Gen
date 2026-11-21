@@ -46,6 +46,40 @@ class FalAiService {
   }
 
   /// Auth headers for the active mode (direct key or proxy token).
+  static const Duration _requestTimeout = Duration(seconds: 30);
+  static const Duration _downloadTimeout = Duration(seconds: 90);
+
+  /// One HTTP call with a time limit; network failures become
+  /// [FalAiException]s with a message the user can act on.
+  static Future<http.Response> _send(
+    Future<http.Response> request, [
+    Duration timeout = _requestTimeout,
+  ]) async {
+    try {
+      return await request.timeout(timeout);
+    } on TimeoutException {
+      throw FalAiException(
+        'The server took too long to respond. Check your connection and try again.',
+      );
+    } on SocketException {
+      throw FalAiException('No internet connection. Please try again.');
+    } on http.ClientException catch (e) {
+      throw FalAiException('Network error: ${e.message}');
+    }
+  }
+
+  /// Decodes a JSON object body; anything else (an HTML error page, a
+  /// truncated body) becomes a [FalAiException] instead of a type error.
+  static Map<String, dynamic> _decodeMap(String body) {
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map<String, dynamic>) return decoded;
+    } catch (_) {}
+    throw FalAiException(
+      'Unexpected response from the server. Please try again.',
+    );
+  }
+
   static Map<String, String> _auth() {
     try {
       return EnvironmentConfig.falAuthHeaders();
@@ -256,7 +290,10 @@ class FalAiService {
   /// Storing it is the caller's job (SavedVideosProvider keeps it inside
   /// the app, like pictures).
   static Future<Uint8List> downloadVideoBytes(String videoUrl) async {
-    final response = await http.get(Uri.parse(videoUrl));
+    final response = await _send(
+      http.get(Uri.parse(videoUrl)),
+      _downloadTimeout,
+    );
     if (response.statusCode != 200) {
       throw FalAiException('Failed to download video: ${response.statusCode}');
     }
@@ -306,10 +343,8 @@ class FalAiService {
       'Accept': 'application/json',
     };
 
-    final submit = await httpClient.post(
-      Uri.parse(url),
-      headers: headers,
-      body: jsonEncode(body),
+    final submit = await _send(
+      httpClient.post(Uri.parse(url), headers: headers, body: jsonEncode(body)),
     );
     if (submit.statusCode ~/ 100 != 2) {
       throw FalAiException(
@@ -319,7 +354,7 @@ class FalAiService {
 
     final Map<String, dynamic> submitted = submit.body.isEmpty
         ? {}
-        : jsonDecode(submit.body) as Map<String, dynamic>;
+        : _decodeMap(submit.body);
 
     // Defensive: some responses are already the result.
     if (submitted.containsKey('images')) return submitted;
@@ -342,26 +377,27 @@ class FalAiService {
       }
       await Future<void>.delayed(pollInterval);
 
-      final st = await httpClient.get(Uri.parse(statusUrl), headers: _auth());
+      final st = await _send(
+        httpClient.get(Uri.parse(statusUrl), headers: _auth()),
+      );
       if (st.statusCode ~/ 100 != 2) {
         throw FalAiException(
           'Failed to get status: ${st.statusCode} - ${st.body}',
         );
       }
-      final status =
-          (jsonDecode(st.body) as Map<String, dynamic>)['status'] as String?;
+      final status = _decodeMap(st.body)['status'] as String?;
 
       if (status == 'COMPLETED') {
-        final res = await httpClient.get(
-          Uri.parse(resultUrl),
-          headers: _auth(),
+        final res = await _send(
+          httpClient.get(Uri.parse(resultUrl), headers: _auth()),
+          _downloadTimeout,
         );
         if (res.statusCode ~/ 100 != 2) {
           throw FalAiException(
             'Failed to get result: ${res.statusCode} - ${res.body}',
           );
         }
-        return jsonDecode(res.body) as Map<String, dynamic>;
+        return _decodeMap(res.body);
       }
       if (status == 'FAILED' || status == 'ERROR') {
         throw FalAiException('Generation failed: ${st.body}');
@@ -391,10 +427,13 @@ class FalAiService {
       final headers = _auth();
 
       // Use authorized request first to support short-lived signed URLs
-      http.Response response = await http.get(uri, headers: headers);
+      http.Response response = await _send(
+        http.get(uri, headers: headers),
+        _downloadTimeout,
+      );
       if (response.statusCode != 200) {
         // Retry without auth if the endpoint rejects headers (public CDN)
-        response = await http.get(uri);
+        response = await _send(http.get(uri), _downloadTimeout);
       }
       if (response.statusCode == 200) {
         return response.bodyBytes;
@@ -448,9 +487,12 @@ class FalAiService {
       final headers = _auth();
 
       // Fetch with auth first (handles private URLs)
-      http.Response response = await http.get(uri, headers: headers);
+      http.Response response = await _send(
+        http.get(uri, headers: headers),
+        _downloadTimeout,
+      );
       if (response.statusCode != 200) {
-        response = await http.get(uri);
+        response = await _send(http.get(uri), _downloadTimeout);
       }
       if (response.statusCode == 200) {
         final directory = await getApplicationDocumentsDirectory();
@@ -597,9 +639,8 @@ class FalAiResult {
 
       try {
         // Fetch the actual result from response_url
-        final response = await http.get(
-          Uri.parse(responseUrl),
-          headers: FalAiService._auth(),
+        final response = await FalAiService._send(
+          http.get(Uri.parse(responseUrl), headers: FalAiService._auth()),
         );
 
         if (response.statusCode == 200) {

@@ -36,15 +36,23 @@ class _ResultRatingCardState extends State<ResultRatingCard> {
     if (_stars == 0 || _sending || _sent) return;
     HapticFeedback.mediumImpact();
     setState(() => _sending = true);
-    final apology = await RatingService.submit(
-      stars: _stars,
-      prompt: widget.prompt,
-      mode: widget.mode,
-      styleId: widget.styleId,
-      styleTitle: widget.styleTitle,
-    );
-    if (apology && mounted) {
-      await context.read<TokenProvider>().refreshBalance();
+    bool apology;
+    try {
+      apology = await RatingService.submit(
+        stars: _stars,
+        prompt: widget.prompt,
+        mode: widget.mode,
+        styleId: widget.styleId,
+        styleTitle: widget.styleTitle,
+      );
+      if (apology && mounted) {
+        await context.read<TokenProvider>().refreshBalance();
+      }
+    } catch (e) {
+      // Storage failed: unlock the card so the user can try again.
+      debugPrint('Rating submit failed: $e');
+      if (mounted) setState(() => _sending = false);
+      return;
     }
     if (!mounted) return;
     setState(() {

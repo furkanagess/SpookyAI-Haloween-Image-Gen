@@ -439,7 +439,9 @@ class _MainNavigationPageRefactoredState
 
       // Download the image from URL
       final imageUrl = result.images.first.url;
-      final imageResponse = await http.get(Uri.parse(imageUrl));
+      final imageResponse = await http
+          .get(Uri.parse(imageUrl))
+          .timeout(const Duration(seconds: 90));
       if (imageResponse.statusCode != 200) {
         throw Exception('Failed to download generated image');
       }
@@ -969,8 +971,8 @@ class _MainNavigationPageRefactoredState
                     icon: Icons.local_fire_department_outlined,
                     activeIcon: Icons.local_fire_department_rounded,
                     label: trendCfg.tabLabel,
-                  featured: true,
-                  featuredColors: trendCfg.tabColors,
+                    featured: true,
+                    featuredColors: trendCfg.tabColors,
                   ),
                   const AppNavItem(
                     icon: Icons.photo_library_outlined,

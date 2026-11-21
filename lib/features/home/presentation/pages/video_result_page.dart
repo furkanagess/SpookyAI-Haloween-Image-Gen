@@ -58,7 +58,11 @@ Future<void> openVideoResultPage(
 /// The video counterpart of [GeneratedResultPage]: the clip first, then the
 /// motion it was made with, then Share, Save and Make another.
 class VideoResultPage extends StatefulWidget {
-  const VideoResultPage({super.key, required this.video, this.justMade = false});
+  const VideoResultPage({
+    super.key,
+    required this.video,
+    this.justMade = false,
+  });
 
   final SavedVideo video;
   final bool justMade;
@@ -91,15 +95,21 @@ class _VideoResultPageState extends State<VideoResultPage>
     reduce ? _in.value = 1 : _in.forward();
     _player = VideoPlayerController.file(File(_store.videoPath(widget.video)))
       ..setLooping(true)
-      ..initialize().then((_) {
-        if (!mounted) return;
-        setState(() {});
-        _player.play();
-      });
+      ..initialize()
+          .then((_) {
+            if (!mounted) return;
+            setState(() {});
+            _player.play();
+          })
+          .catchError((Object e) {
+            debugPrint('Video player init failed: $e');
+            if (mounted) setState(() => _loadFailed = true);
+          });
     _player.addListener(_onPlayer);
   }
 
   bool _wasPlaying = false;
+  bool _loadFailed = false;
   void _onPlayer() {
     final playing = _player.value.isPlaying;
     if (playing != _wasPlaying && mounted) {
@@ -203,9 +213,9 @@ class _VideoResultPageState extends State<VideoResultPage>
   Future<void> _makeAnother(bool canAfford) async {
     HapticFeedback.mediumImpact();
     if (!canAfford) {
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const PurchasePage()),
-      );
+      await Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const PurchasePage()));
       return;
     }
     _player.pause();
@@ -350,8 +360,7 @@ class _VideoResultPageState extends State<VideoResultPage>
                                             clipBehavior: Clip.hardEdge,
                                             child: SizedBox(
                                               width: _player.value.size.width,
-                                              height:
-                                                  _player.value.size.height,
+                                              height: _player.value.size.height,
                                               child: VideoPlayer(_player),
                                             ),
                                           )
@@ -365,10 +374,18 @@ class _VideoResultPageState extends State<VideoResultPage>
                                           ),
                                   ),
                                 ),
-                                if (!ready)
+                                if (!ready && !_loadFailed)
                                   const Center(
                                     child: CircularProgressIndicator(
                                       color: Colors.white,
+                                    ),
+                                  ),
+                                if (_loadFailed)
+                                  const Center(
+                                    child: Icon(
+                                      Icons.videocam_off_rounded,
+                                      color: Colors.white70,
+                                      size: 48,
                                     ),
                                   ),
                                 if (ready && !_wasPlaying)
@@ -424,10 +441,7 @@ class _VideoResultPageState extends State<VideoResultPage>
                               ),
                               if (widget.justMade) ...[
                                 const SizedBox(height: 14),
-                                ResultRatingCard(
-                                  prompt: motion,
-                                  mode: 'video',
-                                ),
+                                ResultRatingCard(prompt: motion, mode: 'video'),
                               ],
                             ],
                           ),

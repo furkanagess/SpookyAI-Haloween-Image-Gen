@@ -50,18 +50,24 @@ void main() async {
   }
 
   // Crash reporting + funnel analytics (no-op if Firebase failed).
-  await AnalyticsService.init();
+  await _safeInit('analytics', AnalyticsService.init);
 
-  // Initialize in-app purchase service
-  await InAppPurchaseService.initialize();
-
-  // Initialize quick actions
-  await QuickActionsService.initialize();
-
-  // Initialize version service
-  await VersionService.getVersionInfo();
+  // None of these may block startup: a failure only disables that feature.
+  await _safeInit('purchases', InAppPurchaseService.initialize);
+  await _safeInit('quick actions', QuickActionsService.initialize);
+  await _safeInit('version', VersionService.getVersionInfo);
 
   runApp(const GhostfaceApp());
+}
+
+/// Runs one startup step; an error is logged and reported, never fatal.
+Future<void> _safeInit(String name, Future<Object?> Function() step) async {
+  try {
+    await step().timeout(const Duration(seconds: 10));
+  } catch (e, st) {
+    debugPrint('Startup step "$name" failed: $e');
+    AnalyticsService.recordError(e, st, reason: 'startup: $name');
+  }
 }
 
 class GhostfaceApp extends StatelessWidget {
