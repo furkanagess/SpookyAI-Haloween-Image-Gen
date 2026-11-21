@@ -52,3 +52,4 @@ UI (`onboarding_page`, `product_tour`, `favorites`), diğer
 | `docs/BUYUME_YOL_HARITASI.md` | Büyüme planı |
 | `docs/marketing/` | Sosyal medya, içerik takvimi, video planları |
 | `store_screenshots/` | Mağaza görselleri |
+| `store_screenshots/ios_1242x2688_v3_popout/` | v2 görsellerden büyütülmüş, taşan kartlı sürüm: `node store_screenshots/ios_1242x2688_v3_popout/build_popout.mjs` |
