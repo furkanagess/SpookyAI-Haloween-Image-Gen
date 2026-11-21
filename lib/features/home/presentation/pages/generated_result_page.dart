@@ -17,7 +17,7 @@ import '../../domain/generation_mode.dart';
 import '../widgets/image_edit_flow.dart';
 import '../widgets/image_to_video_flow.dart';
 import '../widgets/result_rating_card.dart';
-import 'purchase_page.dart';
+import '../widgets/low_balance_dialog.dart';
 
 /// Opens the result screen with the app's soft fade-and-rise transition.
 Future<void> openGeneratedResultPage(
@@ -440,10 +440,10 @@ class _GeneratedResultPageState extends State<GeneratedResultPage>
                                     imageBytes: _result.imageBytes,
                                   );
                                 } else {
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => const PurchasePage(),
-                                    ),
+                                  LowBalanceDialog.show(
+                                    context,
+                                    source: 'result_animate',
+                                    needed: TokenCosts.imageToVideo,
                                   );
                                 }
                               },

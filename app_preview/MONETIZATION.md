@@ -11,7 +11,8 @@ Fiyatlar ve token maliyetleri sahibin kararıdır; sorulmadan değiştirme.
 | Mağaza (RevenueCat) | `in_app_purchase_service.dart`, `ios_purchase_service.dart`, `android_purchase_service.dart` | `purchases_flutter`; anahtarlar `environment_config.dart` |
 | Satın alma state | `purchase_provider.dart` | önerilen paket işareti |
 | Paket sayfası | `pages/purchase_page.dart` | 150/60/25/10 token, Redeem butonu burada |
-| Paywall | `widgets/paywall_dialog.dart` | onboarding sonrası ve Profil'den |
+| Paywall | `widgets/paywall_dialog.dart` | onboarding sonrası ve Profil'den; `source` → `paywall_view` event'i |
+| Token yetmeyince paywall | `widgets/low_balance_dialog.dart` | üret/düzenle/video/sonuç ekranı "Get tokens" (`*_blocked`, `needed` = maliyet) ve son token harcanıp sonuç kapanınca (`post_generation`) |
 | Premium/abonelik | `premium_service.dart`, `lib/core/models/paywall_service.dart` | banner: `MainNavigationProvider` |
 | Free limitleri | `prompts_provider.dart` | mod başına hazır prompt limiti |
 | Promo / redeem kod | `promo_code_service.dart` | Firestore `promo_codes/{KOD}`: tokens, maxUses, remainingUses, expiresAt?, active?; transaction + `redemptions/{deviceId}`; kurallar `firestore.rules` |

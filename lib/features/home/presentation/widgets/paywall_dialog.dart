@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../../../../core/services/analytics_service.dart';
 import '../../../../core/services/in_app_purchase_service.dart';
 import '../../../../core/services/purchase_provider.dart';
 import '../../../../core/services/token_provider.dart';
@@ -19,15 +22,28 @@ class PaywallDialog extends StatefulWidget {
     this.onBuy,
     this.onRestore,
     this.outOfTokens = false,
+    this.needed,
   });
 
   /// Shown when the balance ran out: same packs, header speaks to that moment.
   final bool outOfTokens;
 
+  /// Tokens the blocked action costs; the header names it when the balance
+  /// is above zero but short of it.
+  final double? needed;
+
   final VoidCallback? onBuy;
   final VoidCallback? onRestore;
 
-  static Future<void> show(BuildContext context, {bool outOfTokens = false}) {
+  /// [source] goes to the `paywall_view` event so each trigger point can be
+  /// compared by conversion.
+  static Future<void> show(
+    BuildContext context, {
+    bool outOfTokens = false,
+    double? needed,
+    String source = 'onboarding',
+  }) {
+    unawaited(AnalyticsService.paywallView(source));
     final reduceMotion = MediaQuery.of(context).disableAnimations;
     return Navigator.of(context).push(
       PageRouteBuilder<void>(
@@ -38,7 +54,8 @@ class PaywallDialog extends StatefulWidget {
         reverseTransitionDuration: reduceMotion
             ? Duration.zero
             : const Duration(milliseconds: 260),
-        pageBuilder: (_, _, _) => PaywallDialog(outOfTokens: outOfTokens),
+        pageBuilder: (_, _, _) =>
+            PaywallDialog(outOfTokens: outOfTokens, needed: needed),
         transitionsBuilder: (_, anim, _, child) {
           final curved = CurvedAnimation(
             parent: anim,
@@ -144,6 +161,12 @@ class _PaywallDialogState extends State<PaywallDialog> {
     final packs = provider.storeReady ? _tokenPacks(provider) : const <Pack>[];
     final selected = _selected(packs);
     final busy = provider.isLoading;
+    final balance = context.watch<TokenProvider>().balance;
+    final short =
+        widget.outOfTokens &&
+        widget.needed != null &&
+        balance > 0 &&
+        balance < widget.needed!;
     final accent = SeasonPalette.accent;
     final text = SeasonPalette.text;
     final muted = SeasonPalette.mutedText;
@@ -244,7 +267,9 @@ class _PaywallDialogState extends State<PaywallDialog> {
                                         ),
                                         child: Text(
                                           widget.outOfTokens
-                                              ? 'OUT OF TOKENS'
+                                              ? (short
+                                                    ? 'NOT ENOUGH TOKENS'
+                                                    : 'OUT OF TOKENS')
                                               : 'ALL CREATED WITH SPOOKYAI',
                                           style: TextStyle(
                                             color: accent,
@@ -273,7 +298,9 @@ class _PaywallDialogState extends State<PaywallDialog> {
                                       const SizedBox(height: 6),
                                       Text(
                                         widget.outOfTokens
-                                            ? 'You have used all your tokens. Pick a pack and continue right where you left off.'
+                                            ? (short
+                                                  ? 'This needs ${_fmt(widget.needed!)} tokens and you have ${_fmt(balance)}. Pick a pack and continue right where you left off.'
+                                                  : 'You have used all your tokens. Pick a pack and continue right where you left off.')
                                             : 'Tokens power every creation. Pick a pack and start making art like this.',
                                         textAlign: TextAlign.center,
                                         style: TextStyle(
@@ -461,6 +488,9 @@ class _PaywallDialogState extends State<PaywallDialog> {
     );
   }
 }
+
+String _fmt(double v) =>
+    v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(1);
 
 class _PackTile extends StatelessWidget {
   const _PackTile({

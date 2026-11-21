@@ -18,7 +18,7 @@ import '../../../../core/theme/seasons/season_palette.dart';
 import '../widgets/image_to_video_flow.dart';
 import '../widgets/result_rating_card.dart';
 import 'generated_result_page.dart' show ResultActionButton;
-import 'purchase_page.dart';
+import '../widgets/low_balance_dialog.dart';
 
 /// Opens the video detail screen with the same transition as the picture
 /// result. [justMade] shows the rating card; a video reopened from the
@@ -213,9 +213,11 @@ class _VideoResultPageState extends State<VideoResultPage>
   Future<void> _makeAnother(bool canAfford) async {
     HapticFeedback.mediumImpact();
     if (!canAfford) {
-      await Navigator.of(
+      await LowBalanceDialog.show(
         context,
-      ).push(MaterialPageRoute<void>(builder: (_) => const PurchasePage()));
+        source: 'video_again',
+        needed: TokenCosts.imageToVideo,
+      );
       return;
     }
     _player.pause();

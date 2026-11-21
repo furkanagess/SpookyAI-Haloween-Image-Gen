@@ -15,7 +15,6 @@ import '../../../../core/prompt_engine/prompt_issue.dart';
 import '../../../../core/prompt_engine/prompt_issue_sheet.dart';
 import '../../../../core/services/fal_ai_service.dart';
 import '../../../../core/services/main_navigation_provider.dart';
-import '../../../../core/services/notification_service.dart';
 import '../../../../core/services/saved_images_provider.dart';
 import '../../../../core/services/token_costs.dart';
 import '../../../../core/services/token_provider.dart';
@@ -23,7 +22,7 @@ import '../../../../core/theme/seasons/season_palette.dart';
 import '../../domain/generated_image_result.dart';
 import '../../domain/generation_mode.dart';
 import '../pages/generated_result_page.dart';
-import '../pages/purchase_page.dart';
+import 'low_balance_dialog.dart';
 import 'generation_progress_dialog.dart';
 import 'idea_chips.dart';
 
@@ -51,13 +50,11 @@ Future<void> startImageEdit(BuildContext context, Uint8List imageBytes) async {
   await tokens.loadBalance();
   if (tokens.balance < TokenCosts.imageToImage) {
     if (!context.mounted) return;
-    NotificationService.warning(
+    await LowBalanceDialog.show(
       context,
-      message: NotificationService.outOfTokens,
+      source: 'edit_blocked',
+      needed: TokenCosts.imageToImage,
     );
-    await Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => const PurchasePage()));
     return;
   }
 
@@ -332,11 +329,10 @@ class _EditSheetState extends State<_EditSheet> {
                               }
                             : null
                       : () {
-                          HapticFeedback.mediumImpact();
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const PurchasePage(),
-                            ),
+                          LowBalanceDialog.show(
+                            context,
+                            source: 'edit_sheet',
+                            needed: TokenCosts.imageToImage,
                           );
                         },
                   style: FilledButton.styleFrom(

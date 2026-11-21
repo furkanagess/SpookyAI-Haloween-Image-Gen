@@ -11,7 +11,7 @@ import '../../../../core/services/saved_videos_provider.dart';
 import '../../../../core/services/token_costs.dart';
 import '../../../../core/services/token_provider.dart';
 import '../../../../core/theme/seasons/season_palette.dart';
-import '../pages/purchase_page.dart';
+import 'low_balance_dialog.dart';
 import '../pages/video_result_page.dart';
 import 'generation_progress_dialog.dart';
 import 'idea_chips.dart';
@@ -40,13 +40,11 @@ Future<void> startImageToVideo(
   if (motion == null || !context.mounted) return;
 
   if (tokens.balance < TokenCosts.imageToVideo) {
-    NotificationService.warning(
+    await LowBalanceDialog.show(
       context,
-      message: NotificationService.outOfTokens,
+      source: 'video_blocked',
+      needed: TokenCosts.imageToVideo,
     );
-    await Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => const PurchasePage()));
     return;
   }
 
@@ -116,6 +114,11 @@ Future<void> startImageToVideo(
   }
   if (saved == null) return;
   await openVideoResultPage(context, video: saved, justMade: true);
+  // The last token went into this video: offer packs once it has been seen.
+  if (context.mounted &&
+      context.read<TokenProvider>().balance < TokenCosts.textToImage) {
+    await LowBalanceDialog.show(context, source: 'post_generation');
+  }
 }
 
 class _VideoConfirmSheet extends StatefulWidget {

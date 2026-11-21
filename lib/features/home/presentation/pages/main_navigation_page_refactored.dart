@@ -396,13 +396,11 @@ class _MainNavigationPageRefactoredState
     await tokenProvider.loadBalance();
     if (tokenProvider.balance < TokenCosts.textToImage) {
       if (!mounted) return;
-      NotificationService.warning(
+      await LowBalanceDialog.show(
         context,
-        message: NotificationService.outOfTokens,
+        source: 'generate_blocked',
+        needed: TokenCosts.textToImage,
       );
-      await Navigator.of(
-        context,
-      ).push(MaterialPageRoute(builder: (_) => const PurchasePage()));
       return;
     }
 
@@ -459,12 +457,6 @@ class _MainNavigationPageRefactoredState
       // Consume 1 token for text-to-image generation
       await tokenProvider.consumeTokens(TokenCosts.textToImage);
 
-      // Check for low balance after token consumption
-      if (tokenProvider.isLowBalance) {
-        if (!mounted) return;
-        await LowBalanceDialog.show(context);
-      }
-
       var generatedResult = GeneratedImageResult(
         imageBytes: resultBytes,
         prompt: provider.promptLabel,
@@ -481,6 +473,7 @@ class _MainNavigationPageRefactoredState
       } catch (_) {}
 
       await _showResultDialog(generatedResult, style: provider.style);
+      await _offerPacksIfEmpty();
 
       // Clear prompt after successful generation
       provider.updatePrompt('');
@@ -541,13 +534,11 @@ class _MainNavigationPageRefactoredState
 
     if (tokenProvider.balance < requiredTokens) {
       if (!mounted) return;
-      NotificationService.warning(
+      await LowBalanceDialog.show(
         context,
-        message: NotificationService.outOfTokens,
+        source: 'generate_blocked',
+        needed: requiredTokens,
       );
-      await Navigator.of(
-        context,
-      ).push(MaterialPageRoute(builder: (_) => const PurchasePage()));
       return;
     }
 
@@ -661,18 +652,13 @@ class _MainNavigationPageRefactoredState
             : TokenCosts.textToImage;
         await tokenProvider.consumeTokens(tokensToConsume);
 
-        // Check for low balance after token consumption
-        if (tokenProvider.isLowBalance) {
-          if (!mounted) return;
-          await LowBalanceDialog.show(context);
-        }
-
         provider.addGeneratedImage(finalizedResult);
         await _showResultDialog(
           finalizedResult,
           style: provider.style,
           isImageToImage: useImg2Img,
         );
+        await _offerPacksIfEmpty();
 
         // Clear prompt and uploaded image after successful generation
         provider.updatePrompt('');
@@ -692,12 +678,6 @@ class _MainNavigationPageRefactoredState
             ? TokenCosts.imageToImage
             : TokenCosts.textToImage;
         await tokenProvider.consumeTokens(tokensToConsume);
-
-        // Check for low balance after token consumption
-        if (tokenProvider.isLowBalance) {
-          if (!mounted) return;
-          await LowBalanceDialog.show(context);
-        }
 
         await showDialog<void>(
           context: context,
@@ -759,6 +739,7 @@ class _MainNavigationPageRefactoredState
             );
           },
         );
+        await _offerPacksIfEmpty();
 
         // Clear prompt and uploaded image after successful generation
         provider.updatePrompt('');
@@ -813,6 +794,16 @@ class _MainNavigationPageRefactoredState
       mode: isImageToImage ? GenerationMode.image : GenerationMode.text,
       onShare: _shareGeneratedImage,
     );
+  }
+
+  /// Right after the user has seen a result: if it used the last token,
+  /// offer packs while the value is fresh (not before the result shows).
+  Future<void> _offerPacksIfEmpty() async {
+    if (!mounted) return;
+    if (context.read<TokenProvider>().balance >= TokenCosts.textToImage) {
+      return;
+    }
+    await LowBalanceDialog.show(context, source: 'post_generation');
   }
 
   Future<GeneratedImageResult?> _persistGeneratedImage(
@@ -1329,9 +1320,8 @@ class _MainNavigationPageRefactoredState
                     : isImage
                     ? _showFalAiGenerationConfirmationDialog
                     : _showGenerationConfirmationDialog,
-                onGetTokens: () => Navigator.of(
-                  context,
-                ).push(MaterialPageRoute(builder: (_) => const PurchasePage())),
+                onGetTokens: () =>
+                    LowBalanceDialog.show(context, source: 'generate_button'),
               );
             },
           ),
